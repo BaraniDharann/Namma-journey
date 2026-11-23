@@ -7,6 +7,7 @@ import { PageHead, Empty, Skeleton, StatusPill } from '../../components/dash/ui'
 import { inr } from '../../dash/metrics'
 import { getOwnerPackages, createPackage, updatePackage, togglePackage, deletePackage } from '../../utils/api'
 import { useCelebrate } from '../../components/celebrate/Celebration'
+import { askConfirm } from '../../components/ui/AppDialog'
 
 const CATEGORIES = [
   { value: 'TEMPLE', label: 'Temple Visit' },
@@ -110,7 +111,7 @@ export default function OwnerPackages() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this package permanently?')) return
+    if (!(await askConfirm({ title: 'Delete this package?', message: 'It is removed for good and travellers can no longer book it.', confirmText: 'Delete package', cancelText: 'Keep it', tone: 'danger' }))) return
     try { await deletePackage(id); fetchPackages() } catch { /* already surfaced by the api error toast */ }
   }
 

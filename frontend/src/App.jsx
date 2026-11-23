@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import DialogHost from './components/ui/AppDialog'
 import { motion } from 'framer-motion'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { CelebrationProvider } from './components/celebrate/Celebration'
@@ -230,6 +231,7 @@ export default function App() {
         <CelebrationProvider>
           <AppRoutes />
         </CelebrationProvider>
+        <DialogHost />
         <Toaster
           position="top-right"
           toastOptions={{

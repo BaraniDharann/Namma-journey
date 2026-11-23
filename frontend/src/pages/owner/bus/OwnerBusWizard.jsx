@@ -14,6 +14,7 @@ import { cleanSeats, layoutProblems } from '../../../utils/busLayouts'
 import {
   AMENITIES, BUS_STATUS, DOC_TYPES, PERMIT_TYPES, daysUntil, errorText, isoDate, uploadUrl,
 } from '../../../utils/busText'
+import { askConfirm } from '../../../components/ui/AppDialog'
 
 const STEPS = ['Details', 'Seat layout', 'Documents', 'Photos']
 const EMPTY = { registrationNumber: '', name: '', ac: true, permitType: 'STAGE_CARRIAGE', amenities: [] }
@@ -154,8 +155,8 @@ export default function OwnerBusWizard() {
     }
   }
 
-  const removePhoto = (photoId) => {
-    if (window.confirm('Remove this photo?')) run(() => deleteBusPhoto(bus.id, photoId), 'Photo removed.')
+  const removePhoto = async (photoId) => {
+    if (await askConfirm({ title: 'Remove this photo?', message: 'Travellers will no longer see it on your bus.', confirmText: 'Remove photo', cancelText: 'Keep', tone: 'danger' })) run(() => deleteBusPhoto(bus.id, photoId), 'Photo removed.')
   }
 
   const submit = () => run(() => submitBus(bus.id), 'This bus is in service. Add it to a route to start selling seats.')

@@ -3,6 +3,7 @@ import { Panel, Empty, Skeleton, ErrorNote, SummaryStrip } from '../dash/ui'
 import Icon from '../dash/Icon'
 import { addExpense, deleteExpense, getExpenses, getProfitSummary, EXPENSE_CATEGORIES, categoryText } from '../../utils/expenseApi'
 import { inr, isoDate, errorText } from '../../utils/busText'
+import { askConfirm } from '../ui/AppDialog'
 
 const labelStyle = { display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--pc-ink-2)', marginBottom: 6 }
 const mutedStyle = { fontSize: 12, color: 'var(--pc-muted)' }
@@ -63,7 +64,7 @@ export default function ExpensesPanel({ kind, vehicles, trips = [], onChange }) 
   }
 
   const remove = async (id) => {
-    if (!window.confirm('Delete this expense?')) return
+    if (!(await askConfirm({ title: 'Delete this expense?', message: 'It is removed from your profit totals.', confirmText: 'Delete', cancelText: 'Keep it', tone: 'danger' }))) return
     try { await deleteExpense(id); await load(); onChange?.() } catch (err) { setError(errorText(err, 'Could not delete it.')) }
   }
 

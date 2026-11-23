@@ -7,6 +7,7 @@ import { Panel, PageHead, StatusPill, Empty, Skeleton } from '../../components/d
 import { inr } from '../../dash/metrics'
 import { getOwnerPackageBookings, confirmPackageBooking, cancelOwnerPackageBooking, completePackageBooking } from '../../utils/api'
 import { maskPhone } from '../../utils/privacy'
+import { askText } from '../../components/ui/AppDialog'
 
 const STATUSES = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED']
 
@@ -36,7 +37,7 @@ export default function OwnerPackageBookings() {
   }
 
   const handleCancel = async (id) => {
-    const reason = prompt('Cancellation reason:')
+    const reason = await askText({ title: 'Cancel this package booking?', message: 'The traveller sees this reason.', label: 'Reason for cancelling', placeholder: 'e.g. Not enough travellers for this date', required: true, multiline: true, confirmText: 'Cancel booking', cancelText: 'Keep booking', tone: 'danger' })
     if (!reason) return
     setActionLoading(id)
     try { await cancelOwnerPackageBooking(id, reason); fetchBookings() } catch { /* already surfaced by the api error toast */ }

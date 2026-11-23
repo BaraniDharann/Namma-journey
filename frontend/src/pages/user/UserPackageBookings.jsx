@@ -7,6 +7,7 @@ import Pagination, { usePagination } from '../../components/Pagination'
 import Icon from '../../components/dash/Icon'
 import { Panel, PageHead, StatusPill, Empty, Skeleton } from '../../components/dash/ui'
 import { inr } from '../../dash/metrics'
+import { askText } from '../../components/ui/AppDialog'
 
 const STATUSES = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED']
 
@@ -37,7 +38,7 @@ export default function UserPackageBookings() {
   }
 
   const handleCancel = async (id) => {
-    const reason = prompt('Reason for cancellation:')
+    const reason = await askText({ title: 'Cancel this package booking?', label: 'Reason for cancelling', placeholder: 'e.g. Change of plans', required: true, multiline: true, confirmText: 'Cancel booking', cancelText: 'Keep booking', tone: 'danger' })
     if (!reason) return
     try { await cancelPackageBooking(user.userId, id, reason); fetchBookings() } catch { /* already surfaced by the api error toast */ }
   }

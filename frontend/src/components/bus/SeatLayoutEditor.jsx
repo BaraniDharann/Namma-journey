@@ -5,6 +5,7 @@ import {
   LAYOUT_TEMPLATES, buildTemplate, canPlace, computePairs, deckSize, layoutProblems, nextLabel,
   seatClassName, seatClassesOf, seatClassOf,
 } from '../../utils/busLayouts'
+import { askConfirm } from '../ui/AppDialog'
 
 const capsStyle = { fontSize: 12, fontWeight: 700, color: 'var(--pc-muted)', textTransform: 'uppercase', letterSpacing: '.03em' }
 const labelStyle = { display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--pc-ink-2)', marginBottom: 6 }
@@ -33,8 +34,8 @@ export default function SeatLayoutEditor({ seats, onChange, locked }) {
   const reshape = (next) => onChange(computePairs(next))
   const patch = (label, change) => seats.map((s) => (s.label === label ? { ...s, ...change } : s))
 
-  const applyTemplate = (key) => {
-    if (seats.length && !window.confirm('Replace the current layout with this template?')) return
+  const applyTemplate = async (key) => {
+    if (seats.length && !(await askConfirm({ title: 'Replace the current layout?', message: 'The seats you have drawn are replaced by this template.', confirmText: 'Replace layout', cancelText: 'Keep mine' }))) return
     setPicked(null); setExtra({ rows: 0, cols: 0 }); setNote('')
     onChange(buildTemplate(key))
   }
@@ -106,7 +107,7 @@ export default function SeatLayoutEditor({ seats, onChange, locked }) {
         ))}
         {seats.length > 0 && (
           <button type="button" className="pc-btn pc-btn-ghost pc-btn-sm" style={{ color: 'var(--pc-bad)' }}
-            onClick={() => { if (window.confirm('Remove every seat?')) { onChange([]); setPicked(null) } }}>
+            onClick={async () => { if (await askConfirm({ title: 'Remove every seat?', message: 'The whole layout is cleared. You can start again from a template.', confirmText: 'Clear seats', cancelText: 'Keep seats', tone: 'danger' })) { onChange([]); setPicked(null) } }}>
             <Icon name="trash" size={14} />Clear
           </button>
         )}

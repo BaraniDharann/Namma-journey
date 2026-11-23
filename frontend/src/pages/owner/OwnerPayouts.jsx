@@ -7,6 +7,7 @@ import { Panel, PageHead, SummaryStrip, Empty, Skeleton } from '../../components
 import { inr } from '../../dash/metrics'
 import { useCelebrate } from '../../components/celebrate/Celebration'
 import { maskPhone } from '../../utils/privacy'
+import { askConfirm } from '../../components/ui/AppDialog'
 
 const labelStyle = { display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--pc-ink-2)', marginBottom: 6 }
 
@@ -90,7 +91,7 @@ export default function OwnerPayouts() {
   }
 
   const decide = async (p, received) => {
-    if (!received && !confirm(`Mark ${inr(p.amount)} from ${p.driverName} (UTR ${p.utr}) as not received? They will be asked to check the UTR.`)) return
+    if (!received && !(await askConfirm({ title: `Mark ${inr(p.amount)} as not received?`, message: `${p.driverName} (UTR ${p.utr}) will be asked to check the UTR.`, confirmText: 'Not received', cancelText: 'Go back', tone: 'danger' }))) return
     setDeciding(p.id)
     try {
       if (received) {

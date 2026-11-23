@@ -16,6 +16,7 @@ import {
   policyProblems, remapFareGrid, routeProblems, slabText, stopPairs,
 } from '../../../utils/busFares'
 import { ROUTE_STATUS, errorText, isoDate } from '../../../utils/busText'
+import { askConfirm } from '../../../components/ui/AppDialog'
 
 const STEPS = ['Bus and days', 'Stops and points', 'Fares', 'Cancellation']
 const POINT_KINDS = [['BOARDING', 'Boarding'], ['DROPPING', 'Dropping'], ['BOTH', 'Both']]
@@ -172,8 +173,8 @@ export default function OwnerBusRouteWizard() {
   }
 
   const publish = () => act(publishBusRoute, 'Published. Trips are being created for the next 60 days.')
-  const pause = () => {
-    if (window.confirm('Pause this route? No new trips are created and future trips are hidden from search. Tickets already sold stay valid.')) {
+  const pause = async () => {
+    if (await askConfirm({ title: 'Pause this route?', message: 'No new trips are created and future trips are hidden from search. Tickets already sold stay valid.', confirmText: 'Pause route', cancelText: 'Keep selling' })) {
       act(pauseBusRoute, 'Paused.')
     }
   }

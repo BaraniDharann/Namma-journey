@@ -14,6 +14,7 @@ import { modeLabel } from '../../dash/vehicles'
 import { useCelebrate } from '../../components/celebrate/Celebration'
 import TripSafetyBar from '../../components/safety/TripSafetyBar'
 import { telHref } from '../../utils/privacy'
+import { askConfirm } from '../../components/ui/AppDialog'
 
 const navItems = [
   { path: '/user/dashboard', icon: '', label: 'Dashboard' },
@@ -263,12 +264,11 @@ export default function UserBookings() {
       && (booking.status !== 'CONFIRMED' || Date.now() < tripStarts - 24 * 3600 * 1000)
     const advanceKept = booking.advancePaid && !advanceBack
     const refund = fareBack + (advanceBack ? Number(booking.advanceAmount) || 0 : 0)
-    const question = [
-      'Cancel this trip?',
+    const details = [
       refund > 0 && `${inr(refund)} goes back to how you paid, usually within 5-7 working days.`,
       advanceKept && `It is less than 24 hours before the trip, so the ${inr(booking.advanceAmount)} advance is not refunded.`,
     ].filter(Boolean).join(' ')
-    if (!confirm(question)) return
+    if (!(await askConfirm({ title: 'Cancel this trip?', message: details || 'Your driver and the travels owner are told right away.', confirmText: 'Cancel trip', cancelText: 'Keep trip', tone: 'danger' }))) return
     try {
       await deleteBooking(user.userId, booking.bookingId)
       if (refund > 0) {

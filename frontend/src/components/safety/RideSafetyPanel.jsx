@@ -7,6 +7,7 @@ import {
   getUserTelegramStatus, createUserTelegramLink, getEmergencyContacts,
   addEmergencyContact, inviteEmergencyContact, removeEmergencyContact,
 } from '../../utils/api'
+import { askConfirm } from '../ui/AppDialog'
 
 const MAX_CONTACTS = 3
 
@@ -76,7 +77,7 @@ export default function RideSafetyPanel({ userId }) {
   }
 
   const remove = async (c) => {
-    if (!confirm(`Remove ${c.name} from your emergency contacts?`)) return
+    if (!(await askConfirm({ title: `Remove ${c.name}?`, message: 'They will no longer get your SOS alerts or live trip updates.', confirmText: 'Remove contact', cancelText: 'Keep', tone: 'danger' }))) return
     try {
       await removeEmergencyContact(userId, c.id)
       load()

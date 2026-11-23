@@ -10,6 +10,7 @@ import CloseAccountPanel from '../../components/profile/CloseAccountPanel'
 import PrivateImage, { BlurredPhoto } from '../../components/PrivateImage'
 import { F } from '../../utils/indianFormats'
 import { maskPhone, maskEmail, maskId } from '../../utils/privacy'
+import toast from 'react-hot-toast'
 
 const errorText = (e, fallback) => e.response?.data?.error || e.response?.data?.message || fallback
 const labelStyle = { display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--pc-ink-2)', marginBottom: 6 }
@@ -87,7 +88,7 @@ export default function DriverProfile() {
       await toggleDriverAvailability(user.userId, newStatus)
       setProfile(prev => ({ ...prev, status: newStatus }))
     } catch {
-      alert('Failed to update availability')
+      toast.error('Could not change your availability. Please try again.')
     } finally {
       setToggling(false)
     }

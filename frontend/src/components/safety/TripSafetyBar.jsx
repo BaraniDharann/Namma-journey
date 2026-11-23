@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import Icon from '../dash/Icon'
 import { getTripSafety, answerSafetyCheck, pressSos } from '../../utils/api'
+import { askConfirm } from '../ui/AppDialog'
 
 const POLL_MS = 15000
 
@@ -41,7 +42,7 @@ export default function TripSafetyBar({ userId, booking }) {
   }
 
   const sos = async () => {
-    if (!confirm('Send SOS? This alerts our safety team and your emergency contacts with your live location.')) return
+    if (!(await askConfirm({ title: 'Send SOS?', message: 'Our safety team and your emergency contacts are alerted right away with your live location.', confirmText: 'Send SOS now', cancelText: 'Not now', tone: 'danger' }))) return
     setBusy(true)
     try {
       const { data } = await pressSos(userId, booking.bookingId)
