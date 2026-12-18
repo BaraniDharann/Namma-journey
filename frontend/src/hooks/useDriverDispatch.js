@@ -6,8 +6,9 @@ import { getDriverOffer, getDriverProfile, reportDriverPresence } from '../utils
 // their last report, so 15s leaves room for a few missed sends before they drop out.
 const PRESENCE_EVERY_MS = 15000
 // Offers are pushed over the socket; this poll is only the safety net for a dropped socket.
-// Every online phone runs it, so it is slow and asks for one row, not the trip list.
-const POLL_EVERY_MS = 20000
+// It must be much shorter than the ride-offer window (~30s) or a missed push means a missed ride;
+// it asks for one uncached row, not the trip list.
+const POLL_EVERY_MS = 4000
 
 /** Tells every driver screen that online/offline changed, or that the trip list did. */
 export const DRIVER_STATUS_EVENT = 'nj:driver-status'
@@ -132,7 +133,7 @@ export default function useDriverDispatch(driverId) {
   }, [driverId, online, onTrip])
 
   const zoneIssue = online && !onTrip && zone && !zone.inZone
-    ? `You are outside every City-ride area, so riders cannot find you here.${zone.nearestZone ? ` Nearest area: ${zone.nearestZone}.` : ''} Set the town you drive in on your Profile.`
+    ? `You are more than 100 km from every City-ride town, so riders cannot find you here.${zone.nearestZone ? ` Nearest area: ${zone.nearestZone}.` : ''} Set the town you drive in on your Profile.`
     : null
 
   return { online, offer, locationIssue, zoneIssue, zone, refresh }

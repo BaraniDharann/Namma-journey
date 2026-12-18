@@ -64,6 +64,13 @@ if scripts/deploy.sh "$target"; then
   echo "$target" > .deployed-sha
   rm -f .auto-deploy-failed
   log "${target:0:7} is live"
+  # Every deploy pulls two new images and nothing removed the old ones: 44 stale images filled
+  # the 20 GB disk, Postgres and Redis crashed, and every login answered 503. Images still used
+  # by a running container are never removed; unused ones are kept 48h so a quick rollback can
+  # reuse them. Volumes (database, Redis, uploads) are not touched. Cleanup must never fail a
+  # deploy that already succeeded, hence '|| true'.
+  docker image prune -af --filter "until=48h" >/dev/null 2>&1 || true
+  docker builder prune -af --filter "until=48h" >/dev/null 2>&1 || true
 else
   echo "$target" > .auto-deploy-failed
   log "Deploy of ${target:0:7} FAILED - the old version keeps serving. Details above."

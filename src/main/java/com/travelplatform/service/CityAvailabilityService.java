@@ -44,7 +44,7 @@ public class CityAvailabilityService {
 
     public Map<String, Object> check(double lat, double lon) {
         Map<String, Object> out = new LinkedHashMap<>();
-        Optional<City> zone = cities.cityFor(lat, lon);
+        Optional<City> zone = cities.serviceZoneFor(lat, lon);
         if (zone.isEmpty()) {
             out.put("available", false);
             out.put("reason", "OUTSIDE_ZONES");

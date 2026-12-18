@@ -533,6 +533,12 @@ export default function NewBooking() {
                       <b>{estimate.data.distanceKm} km · ~{estimate.data.minutes} min</b>
                     </div>
                   )}
+                  {Number(chosenFare?.returnCharge) > 0 && (
+                    <div className="pc-row" style={row}>
+                      <span style={{ color: 'var(--pc-ink-2)' }}>Driver&apos;s return (past {estimate.data.returnFromKm} km)</span>
+                      <b>{inr(chosenFare.returnCharge)}</b>
+                    </div>
+                  )}
                   <div className="pc-row" style={row}>
                     <span style={{ color: 'var(--pc-ink-2)' }}>Fare</span>
                     <span className="pc-figure" style={{ fontSize: 26, color: 'var(--pc-brand-deep)' }}>{chosenFare ? inr(chosenFare.fare) : '—'}</span>

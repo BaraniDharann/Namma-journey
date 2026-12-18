@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import DashboardLayout from '../../components/DashboardLayout'
 import LiveTrackingMap from '../../components/LiveTrackingMap'
 import { useAuth } from '../../context/AuthContext'
@@ -147,6 +148,8 @@ function QrModal({ qrData, onClose }) {
   )
 }
 
+const errorText = (err, fallback) => err?.response?.data?.message || err?.response?.data?.error || fallback
+
 export default function DriverBookings() {
   const { user } = useAuth()
   const celebrate = useCelebrate()
@@ -234,8 +237,12 @@ export default function DriverBookings() {
       // The ride is over: stop sharing its location. The driver is free for the next ride from here.
       setTrackingBooking((t) => (t?.bookingId === bookingId ? null : t))
       if (res.data?.upiQrCode) setQrData(res.data)
+      else if (res.data?.message) toast(res.data.message, { duration: 7000 })
+      else toast('Ride ended. Collect cash and tap "Cash received", or show the payment QR.', { duration: 7000 })
       load()
-    } catch { /* ignore */ }
+    } catch (err) {
+      toast.error(errorText(err, 'Could not end the ride. Please try again.'))
+    }
     setActionLoading(null)
   }
 
@@ -254,7 +261,9 @@ export default function DriverBookings() {
     try {
       await markCashReceived(user.userId, bookingId, { amountReceived: amount })
       load()
-    } catch { /* ignore */ }
+    } catch (err) {
+      toast.error(errorText(err, 'Could not record the cash payment. Please try again.'))
+    }
     setActionLoading(null)
   }
 
@@ -375,11 +384,19 @@ export default function DriverBookings() {
                             <Icon name="pin" size={15} />Track
                           </button>
                         )}
-                        <button type="button" className="pc-btn pc-btn-teal pc-btn-sm" onClick={() => handleEndTrip(b)} disabled={busy(b, 'END')}>
-                          {busy(b, 'END') ? '...' : isCityRide(b)
-                            ? <><Icon name="check" size={15} />End ride</>
-                            : <><Icon name="camera" size={15} />End trip</>}
-                        </button>
+                        {b.tripEndedAt ? (
+                          // Ended (e.g. on arrival at the drop point) but not yet paid: the driver
+                          // picks how. endTrip again returns the existing open link/QR.
+                          <button type="button" className="pc-btn pc-btn-teal pc-btn-sm" onClick={() => finishTrip(b.bookingId)} disabled={busy(b, 'END')}>
+                            {busy(b, 'END') ? '...' : <><Icon name="check" size={15} />Show payment QR</>}
+                          </button>
+                        ) : (
+                          <button type="button" className="pc-btn pc-btn-teal pc-btn-sm" onClick={() => handleEndTrip(b)} disabled={busy(b, 'END')}>
+                            {busy(b, 'END') ? '...' : isCityRide(b)
+                              ? <><Icon name="check" size={15} />End ride</>
+                              : <><Icon name="camera" size={15} />End trip</>}
+                          </button>
+                        )}
                         <button type="button" className="pc-btn pc-btn-ghost pc-btn-sm" onClick={() => handleCash(b.bookingId, b.amountDue ?? b.totalAmount)} disabled={busy(b, 'CASH')}>
                           {busy(b, 'CASH') ? '...' : <><Icon name="wallet" size={15} />Cash received</>}
                         </button>

@@ -30,14 +30,44 @@ public class CityFareService {
     private final double maxKm;
 
     public CityFareService(CityFareRepository repository, RoutingService routingService,
-                           @Value("${app.city.max-km:50}") double maxKm) {
+                           @Value("${app.city.max-km:100}") double maxKm) {
         this.repository = repository;
         this.routingService = routingService;
         this.maxKm = maxKm;
     }
 
+    /** Past this many km the driver comes back empty, so the ride pays a return charge. */
+    @Value("${app.city.return-from-km:30}")
+    private double returnFromKm = 30;
+
+    /** Share of the per-km rate added for each km beyond {@link #returnFromKm}. */
+    @Value("${app.city.return-charge-percent:50}")
+    private double returnChargePercent = 50;
+
     public double maxKm() {
         return maxKm;
+    }
+
+    void setReturnCharge(double fromKm, double percent) {
+        this.returnFromKm = fromKm;
+        this.returnChargePercent = percent;
+    }
+
+    /** The return charge for a ride this long: half the per-km rate (by default) on each km past 30. */
+    static BigDecimal returnCharge(CityFare fare, double distanceKm, double fromKm, double percent) {
+        double extraKm = distanceKm - fromKm;
+        if (extraKm <= 0 || percent <= 0) {
+            return Money.paise(BigDecimal.ZERO);
+        }
+        return Money.paise(fare.getPerKm()
+                .multiply(BigDecimal.valueOf(extraKm))
+                .multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP));
+    }
+
+    private BigDecimal pricedWithReturn(CityFare fare, double distanceKm, long minutes) {
+        return Money.paise(priced(fare, distanceKm, minutes)
+                .add(returnCharge(fare, distanceKm, returnFromKm, returnChargePercent)));
     }
 
     /** Bike, auto, car - the order the traveller sees them in. */
@@ -71,7 +101,7 @@ public class CityFareService {
     public BigDecimal fare(VehicleType type, double distanceKm, long minutes) {
         CityFare fare = repository.findById(type)
                 .orElseThrow(() -> new IllegalStateException("No city fare is set for " + type));
-        return priced(fare, distanceKm, minutes);
+        return pricedWithReturn(fare, distanceKm, minutes);
     }
 
     static BigDecimal priced(CityFare fare, double distanceKm, long minutes) {
@@ -93,7 +123,8 @@ public class CityFareService {
         for (CityFare f : all()) {
             Map<String, Object> option = new LinkedHashMap<>();
             option.put("vehicleType", f.getVehicleType().name());
-            option.put("fare", priced(f, km, minutes));
+            option.put("fare", pricedWithReturn(f, km, minutes));
+            option.put("returnCharge", returnCharge(f, km, returnFromKm, returnChargePercent));
             option.put("maxPassengers", f.getVehicleType().maxPassengers());
             options.add(option);
         }
@@ -102,6 +133,7 @@ public class CityFareService {
         result.put("minutes", minutes);
         result.put("maxKm", maxKm);
         result.put("withinCity", km <= maxKm);
+        result.put("returnFromKm", returnFromKm);
         result.put("options", options);
         return result;
     }
@@ -124,6 +156,8 @@ public class CityFareService {
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("maxKm", maxKm);
+        result.put("returnFromKm", returnFromKm);
+        result.put("returnChargePercent", returnChargePercent);
         result.put("rates", rates);
         return result;
     }

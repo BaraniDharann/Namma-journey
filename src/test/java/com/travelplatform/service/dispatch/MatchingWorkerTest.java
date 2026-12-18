@@ -140,7 +140,7 @@ class MatchingWorkerTest {
         cityService = mock(CityService.class);
         City chennai = new City();
         chennai.setId(CITY);
-        when(cityService.cityFor(anyDouble(), anyDouble())).thenReturn(Optional.of(chennai));
+        when(cityService.serviceZoneFor(anyDouble(), anyDouble())).thenReturn(Optional.of(chennai));
         when(cityService.activeIds()).thenReturn(List.of(CITY));
 
         @SuppressWarnings("unchecked")
@@ -258,7 +258,7 @@ class MatchingWorkerTest {
 
         assertEquals(DispatchState.OFFERED, row(r).getDispatchState());
         assertEquals(2L, row(r).getDriverId());
-        assertEquals(T0.plusSeconds(15), row(r).getOfferExpiresAt());
+        assertEquals(T0.plusSeconds(60), row(r).getOfferExpiresAt());
         assertEquals(0.5, row(r).getOfferDistanceKm(), 0.02);
         assertEquals(DriverState.OFFERED, stateOf(2L));
         assertEquals(Optional.of(new OfferRef(r.getId(), 2L)), queue.currentOffer(2L));
@@ -311,7 +311,7 @@ class MatchingWorkerTest {
     }
 
     @Test
-    @DisplayName("a TOWN zone searches 2 km at once, where a metro would wait for 3 km")
+    @DisplayName("a TOWN zone searches 3 km at once and widens to 25 km; a metro starts at 1 km")
     void townSearchesWiderAtOnce() {
         when(cityService.isTown(CITY)).thenReturn(true);
         car(1L, 1.8);
@@ -320,8 +320,10 @@ class MatchingWorkerTest {
         round();
 
         assertEquals(1L, row(r).getDriverId());
-        assertEquals(2.0, worker.radiusFor(0, true));
-        assertEquals(8.0, worker.radiusFor(45, true));
+        assertEquals(3.0, worker.radiusFor(0, true));
+        assertEquals(15.0, worker.radiusFor(45, true));
+        assertEquals(25.0, worker.radiusFor(65, true));
+        assertEquals(5.0, worker.radiusFor(65, false)); // metros stop at 5 km
         assertEquals(1.0, worker.radiusFor(0, false));
     }
 
@@ -374,7 +376,7 @@ class MatchingWorkerTest {
         TravelBooking r = ride(0, 0);
         round();
 
-        at(T0.plusSeconds(15).plusNanos(1_000_000)); // deadline + 1 ms
+        at(T0.plusSeconds(60).plusNanos(1_000_000)); // deadline + 1 ms
         round();
 
         assertEquals(DispatchState.SEARCHING, row(r).getDispatchState());
@@ -459,7 +461,7 @@ class MatchingWorkerTest {
     @Test
     @DisplayName("after the search time with nobody near, the ride goes to the owner")
     void searchTimeoutHandsToOwner() {
-        TravelBooking r = ride(0, 121);
+        TravelBooking r = ride(0, 181);
 
         round();
 

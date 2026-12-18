@@ -30,8 +30,42 @@ public class CityService {
     private volatile com.travelplatform.service.dispatch.ZoneGrid grid =
             com.travelplatform.service.dispatch.ZoneGrid.build(List.of());
 
+    /**
+     * How far around a zone's centre its City rides reach: a driver anywhere inside stays online
+     * and a pickup anywhere inside can book. Kanchipuram's own circle is a few km, but its drivers
+     * serve Walajabad, Arakkonam and everything else within this distance.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.city.service-area-km:100}")
+    private double serviceAreaKm = 100;
+
     public CityService(CityRepository repository) {
         this.repository = repository;
+    }
+
+    void setServiceAreaKm(double serviceAreaKm) {
+        this.serviceAreaKm = serviceAreaKm;
+    }
+
+    public double serviceAreaKm() {
+        return serviceAreaKm;
+    }
+
+    /**
+     * The zone a point belongs to for City rides: the zone it is inside, else the nearest active
+     * zone whose centre is within the service area. Empty only far from every zone.
+     */
+    public Optional<City> serviceZoneFor(double lat, double lon) {
+        Optional<City> inside = cityFor(lat, lon);
+        if (inside.isPresent()) {
+            return inside;
+        }
+        return active.stream()
+                .filter(c -> TripRules.distanceKm(lat, lon, c.getCenterLat(), c.getCenterLon()) <= reach(c))
+                .min(Comparator.comparingDouble(c -> TripRules.distanceKm(lat, lon, c.getCenterLat(), c.getCenterLon())));
+    }
+
+    private double reach(City c) {
+        return Math.max(c.getRadiusKm(), serviceAreaKm);
     }
 
     @PostConstruct
@@ -69,12 +103,13 @@ public class CityService {
     }
 
     /**
-     * Every active city whose circle comes within {@code km} of the point, nearest centre first.
-     * A ride near a border searches these too: the nearest free driver may be across it.
+     * Every active city whose service area comes within {@code km} of the point, nearest centre
+     * first. A driver is filed under the zone nearest them, which may not be the pickup's, so a
+     * search looks in every zone that could hold a driver this close.
      */
     public List<City> citiesNear(double lat, double lon, double km) {
         return active.stream()
-                .filter(c -> TripRules.distanceKm(lat, lon, c.getCenterLat(), c.getCenterLon()) <= c.getRadiusKm() + km)
+                .filter(c -> TripRules.distanceKm(lat, lon, c.getCenterLat(), c.getCenterLon()) <= reach(c) + km)
                 .sorted(Comparator.comparingDouble(c -> TripRules.distanceKm(lat, lon, c.getCenterLat(), c.getCenterLon())))
                 .toList();
     }

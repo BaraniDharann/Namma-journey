@@ -43,7 +43,7 @@ class DriverPresenceServiceTest {
         ObjectProvider<StringRedisTemplate> noRedis = mock(ObjectProvider.class);
         presence = new DriverPresenceService(noRedis, "caffeine", new DispatchProperties());
         CityService cities = mock(CityService.class);
-        when(cities.cityFor(anyDouble(), anyDouble())).thenAnswer(i -> {
+        when(cities.serviceZoneFor(anyDouble(), anyDouble())).thenAnswer(i -> {
             double lat = i.getArgument(0);
             if (lat < NO_CITY_BELOW) {
                 return Optional.empty();

@@ -447,6 +447,11 @@ public class PaymentService {
         if (metres > ARRIVAL_RADIUS_METRES) {
             return false;
         }
+        // Already ended (an earlier arrival report, or the driver tapped End ride): the driver is
+        // now collecting payment, so later location reports must not touch the payment again.
+        if (booking.getTripEndedAt() != null) {
+            return false;
+        }
         markTripEnded(booking, driverId);
         driverRepository.findById(driverId)
                 .ifPresent(driver -> notificationService.notifyTripEnded(booking, driver));
@@ -459,6 +464,9 @@ public class PaymentService {
             recordEarnings(booking, existing.get());
             return true;
         }
+        // Unpaid: do NOT settle. The booking stays STARTED with tripEndedAt set and a PENDING
+        // Razorpay payment, so the driver chooses: "Cash received" (markCashReceived) or the
+        // Razorpay QR (end-trip endpoint, which is safe to call again after this).
         Payment payment = existing.orElseGet(() -> {
             Payment p = new Payment();
             p.setBookingId(bookingId);
@@ -468,8 +476,9 @@ public class PaymentService {
             p.setCreatedAt(LocalDateTime.now());
             return p;
         });
-        payment.setPaymentMethod(Payment.PaymentMethod.CASH);
-        settle(payment, booking, "auto-arrival:driver:" + driverId);
+        payment.setPaymentMethod(Payment.PaymentMethod.RAZORPAY);
+        payment.setStatus(Payment.PaymentStatus.PENDING);
+        paymentRepository.save(payment);
         return true;
     }
 

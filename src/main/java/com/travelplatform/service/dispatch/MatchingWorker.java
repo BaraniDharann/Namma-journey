@@ -311,7 +311,7 @@ public class MatchingWorker {
             long bonus = (long) properties.getWaitWeight() * waitedSeconds(t, nowMs);
             for (DriverPresenceService.Nearby n : fit) {
                 Integer seconds = eta.get(n.driverId());
-                if (seconds == null || seconds > properties.getMaxEtaSeconds()) {
+                if (seconds == null || seconds > properties.maxEtaFor(town)) {
                     continue; // no route, or too far by road
                 }
                 edges.add(new Edge(t.bookingId(), n.driverId(),

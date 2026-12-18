@@ -79,7 +79,7 @@ class UserServiceCityTripTest {
         cityService = mock(CityService.class);
         City testCity = new City();
         testCity.setId(1L);
-        when(cityService.cityFor(anyDouble(), anyDouble())).thenReturn(Optional.of(testCity));
+        when(cityService.serviceZoneFor(anyDouble(), anyDouble())).thenReturn(Optional.of(testCity));
         ReflectionTestUtils.setField(service, "cityService", cityService);
 
         User user = new User();
@@ -187,7 +187,7 @@ class UserServiceCityTripTest {
     @Test
     @DisplayName("a City ride from outside every city is refused and pointed at Trips")
     void cityRideOutsideEveryCityIsRefused() {
-        when(cityService.cityFor(anyDouble(), anyDouble())).thenReturn(Optional.empty());
+        when(cityService.serviceZoneFor(anyDouble(), anyDouble())).thenReturn(Optional.empty());
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.createBooking(USER_ID, city("CAR", 2)));

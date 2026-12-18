@@ -19,13 +19,13 @@ public class DispatchProperties {
     private List<Double> radiiKm = List.of(1.0, 3.0, 5.0);
 
     /** Seconds of waiting after which each radius in {@link #radiiKm} applies. */
-    private List<Integer> radiusAfterSeconds = List.of(0, 20, 40);
+    private List<Integer> radiusAfterSeconds = List.of(0, 20, 40, 60);
 
     /** How long a driver has to accept before the offer moves on. */
-    private int offerSeconds = 15;
+    private int offerSeconds = 60;
 
     /** How long a search keeps retrying with nobody nearby before the owner takes over. */
-    private int searchTimeoutSeconds = 120;
+    private int searchTimeoutSeconds = 180;
 
     /** A driver whose phone has not reported a position for this long is treated as gone. */
     private int presenceTtlSeconds = 60;
@@ -126,7 +126,26 @@ public class DispatchProperties {
      * Search radii for a TOWN zone (V38). Drivers are thinner on the ground in a town than a
      * metro, so the search starts and ends wider; the steps use radius-after-seconds as well.
      */
-    private List<Double> townRadiiKm = List.of(2.0, 5.0, 8.0);
+    private List<Double> townRadiiKm = List.of(3.0, 8.0, 15.0, 25.0);
+
+    /**
+     * Longest pickup drive for a TOWN zone, in seconds. A town's drivers are spread over its whole
+     * service area, so the 15-minute metro limit would hide everyone past 5 km.
+     */
+    private int townMaxEtaSeconds = 4500;
+
+    /** The pickup-time limit for this kind of zone. */
+    public int maxEtaFor(boolean town) {
+        return town ? townMaxEtaSeconds : maxEtaSeconds;
+    }
+
+    public int getTownMaxEtaSeconds() {
+        return townMaxEtaSeconds;
+    }
+
+    public void setTownMaxEtaSeconds(int townMaxEtaSeconds) {
+        this.townMaxEtaSeconds = townMaxEtaSeconds;
+    }
 
     /** Also search the zones whose edge is within the current radius, so a border never hides the nearest driver. */
     private boolean searchNeighbourZones = true;

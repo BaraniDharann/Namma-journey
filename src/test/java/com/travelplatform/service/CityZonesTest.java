@@ -191,8 +191,13 @@ class CityZonesTest {
     @DisplayName("citiesNear lists the zone the point is in and any whose edge is within reach")
     void citiesNearCrossesBorders() {
         City kanchi = cities.zoneForPlace(kanchipuram(), true);
-        // Kanchipuram's edge is 12 km out; Chennai's 25 km circle reaches to about 49 km from Kanchipuram.
+        // With a 10 km service area Chennai (about 70 km off) is out of reach...
+        cities.setServiceAreaKm(10);
         assertEquals(List.of(kanchi.getId()),
+                cities.citiesNear(KANCHI_BUS_STAND_LAT, KANCHI_BUS_STAND_LON, 2).stream().map(City::getId).toList());
+        // ...with the real 100 km one, Chennai's drivers could be near too, so it is searched, after Kanchipuram.
+        cities.setServiceAreaKm(100);
+        assertEquals(List.of(kanchi.getId(), 1L),
                 cities.citiesNear(KANCHI_BUS_STAND_LAT, KANCHI_BUS_STAND_LON, 2).stream().map(City::getId).toList());
         // A point between the two centres, inside both circles, sees both within 5 km.
         Place walajabad = place(44, "Tamil Nadu", "Kancheepuram", "Walajabad", 12.7920, 79.8230, City.KIND_TOWN, 8, true);
@@ -228,5 +233,42 @@ class CityZonesTest {
         assertEquals(1, found.size());
         assertEquals(7L, found.get(0).driverId());
         assertTrue(presence.findNear(kanchi.getId(), riderLat, riderLon, 5, 10, false).isEmpty());
+    }
+
+    // Arakkonam railway station: about 30 km north-west of Kanchipuram, well outside its 12 km circle.
+    private static final double ARAKKONAM_LAT = 13.0840, ARAKKONAM_LON = 79.6710;
+
+    @Test
+    @DisplayName("service area: a pickup 30 km out of Kanchipuram belongs to Kanchipuram; 150 km out belongs nowhere")
+    void serviceAreaReachesNearbyTowns() {
+        City kanchi = cities.zoneForPlace(kanchipuram(), true);
+        assertTrue(cities.cityFor(ARAKKONAM_LAT, ARAKKONAM_LON).isEmpty()); // outside the town circle
+        // Nearer Kanchipuram's centre than Chennai's, so it is Kanchipuram's ride.
+        assertEquals(kanchi.getId(), cities.serviceZoneFor(ARAKKONAM_LAT, ARAKKONAM_LON).orElseThrow().getId());
+        // Inside the circle the circle still decides.
+        assertEquals(kanchi.getId(), cities.serviceZoneFor(KANCHI_BUS_STAND_LAT, KANCHI_BUS_STAND_LON).orElseThrow().getId());
+        assertTrue(cities.serviceZoneFor(11.0, 78.0).isEmpty());
+    }
+
+    @Test
+    @DisplayName("the reported bug: Barani, online 20 km outside Kanchipuram, stays online and is found for a pickup near him")
+    void driverOutsideTheTownCircleStaysFindable() {
+        City kanchi = cities.zoneForPlace(kanchipuram(), true);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<StringRedisTemplate> noRedis = mock(ObjectProvider.class);
+        DriverPresenceService presence = new DriverPresenceService(noRedis, "caffeine", new DispatchProperties());
+        ReflectionTestUtils.setField(presence, "cityService", cities);
+
+        // Barani is on the Arakkonam road, 20 km north-west of Kanchipuram's centre - outside the 12 km circle.
+        double driverLat = 12.9950, driverLon = 79.6870;
+        assertTrue(cities.cityFor(driverLat, driverLon).isEmpty());
+        presence.report(9L, driverLat, driverLon);
+        assertEquals(kanchi.getId(), presence.cityOf(9L).orElseThrow());
+
+        // A rider books from Arakkonam (about 10 km from him): the 15 km town search finds him.
+        long pickupZone = cities.serviceZoneFor(ARAKKONAM_LAT, ARAKKONAM_LON).orElseThrow().getId();
+        List<DriverPresenceService.Nearby> found =
+                presence.findNear(pickupZone, ARAKKONAM_LAT, ARAKKONAM_LON, 15, 10, true);
+        assertEquals(List.of(9L), found.stream().map(DriverPresenceService.Nearby::driverId).toList());
     }
 }

@@ -305,7 +305,7 @@ public class DriverController {
         // and believe they were online while no search could see them.
         Map<String, Object> status = new java.util.LinkedHashMap<>();
         java.util.Optional<com.travelplatform.entity.City> zone = cityService == null
-                ? java.util.Optional.empty() : cityService.cityFor(lat, lon);
+                ? java.util.Optional.empty() : cityService.serviceZoneFor(lat, lon);
         status.put("inZone", zone.isPresent());
         zone.ifPresent(c -> {
             status.put("zoneId", c.getId());

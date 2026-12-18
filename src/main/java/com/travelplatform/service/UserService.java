@@ -148,7 +148,7 @@ public class UserService {
             }
             // A City ride runs only inside a city the owner serves; anywhere else is a Trip.
             cityId = request.getFromLat() == null || request.getFromLon() == null ? null
-                    : cityService.cityFor(request.getFromLat(), request.getFromLon()).map(com.travelplatform.entity.City::getId).orElse(null);
+                    : cityService.serviceZoneFor(request.getFromLat(), request.getFromLon()).map(com.travelplatform.entity.City::getId).orElse(null);
             if (cityId == null) {
                 // Name the nearest zone, so the rider knows it is this place, not the app.
                 String nearest = request.getFromLat() == null || request.getFromLon() == null ? null

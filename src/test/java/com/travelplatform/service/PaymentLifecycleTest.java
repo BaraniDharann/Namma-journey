@@ -126,6 +126,77 @@ class PaymentLifecycleTest {
         assertNull(r.getUpiQrCode(), "nothing left to pay - no QR");
     }
 
+    private void atDrop() {
+        booking.setStatus(TravelBooking.BookingStatus.STARTED);
+        booking.setToLat(13.0827);
+        booking.setToLon(80.2707);
+    }
+
+    @Test
+    @DisplayName("arriving at the drop ends an unpaid trip but does not settle it")
+    void arrivalDoesNotSettleAnUnpaidTrip() {
+        atDrop();
+        when(payments.findByBookingId(BOOKING)).thenReturn(Optional.empty());
+
+        boolean ended = service.completeOnArrival(DRIVER, BOOKING, 13.0827, 80.2707);
+
+        assertEquals(true, ended);
+        assertEquals(TravelBooking.BookingStatus.STARTED, booking.getStatus());
+        org.junit.jupiter.api.Assertions.assertNotNull(booking.getTripEndedAt());
+        org.mockito.ArgumentCaptor<Payment> saved = org.mockito.ArgumentCaptor.forClass(Payment.class);
+        verify(payments).save(saved.capture());
+        assertEquals(Payment.PaymentStatus.PENDING, saved.getValue().getStatus());
+        assertEquals(Payment.PaymentMethod.RAZORPAY, saved.getValue().getPaymentMethod());
+        verify(notifications).notifyTripEnded(any(), any());
+    }
+
+    @Test
+    @DisplayName("arriving at the drop completes a prepaid trip")
+    void arrivalCompletesAPrepaidTrip() {
+        atDrop();
+        payment(Payment.PaymentMethod.RAZORPAY, Payment.PaymentStatus.VERIFIED);
+
+        assertEquals(true, service.completeOnArrival(DRIVER, BOOKING, 13.0827, 80.2707));
+
+        assertEquals(TravelBooking.BookingStatus.COMPLETED, booking.getStatus());
+    }
+
+    @Test
+    @DisplayName("far from the drop nothing happens, and a second arrival report is ignored")
+    void arrivalNeedsTheDropAndHappensOnce() {
+        atDrop();
+        when(payments.findByBookingId(BOOKING)).thenReturn(Optional.empty());
+
+        assertEquals(false, service.completeOnArrival(DRIVER, BOOKING, 13.2, 80.4));
+        assertNull(booking.getTripEndedAt());
+
+        assertEquals(true, service.completeOnArrival(DRIVER, BOOKING, 13.0827, 80.2707));
+        assertEquals(false, service.completeOnArrival(DRIVER, BOOKING, 13.0827, 80.2707));
+    }
+
+    @Test
+    @DisplayName("after auto-arrival the driver can still fetch the end-ride payment and take cash")
+    void endTripAndCashWorkAfterArrival() {
+        atDrop();
+        when(payments.findByBookingId(BOOKING)).thenReturn(Optional.empty());
+        service.completeOnArrival(DRIVER, BOOKING, 13.0827, 80.2707);
+        Payment pending = new Payment();
+        pending.setId(UUID.randomUUID());
+        pending.setBookingId(BOOKING);
+        pending.setUserId(booking.getUserId());
+        pending.setAmount(new BigDecimal("2500.00"));
+        pending.setPaymentMethod(Payment.PaymentMethod.RAZORPAY);
+        pending.setStatus(Payment.PaymentStatus.PENDING);
+        when(payments.findByBookingId(BOOKING)).thenReturn(Optional.of(pending));
+
+        PaymentResponse r = service.generateTripEndQr(DRIVER, BOOKING);
+        assertEquals("PENDING", r.getStatus());
+
+        service.markCashReceived(DRIVER, BOOKING, cash("2500.00"));
+        assertEquals(TravelBooking.BookingStatus.COMPLETED, booking.getStatus());
+        assertEquals(Payment.PaymentMethod.CASH, pending.getPaymentMethod());
+    }
+
     @Test
     @DisplayName("cash can only be collected on a started trip")
     void cashNeedsAStartedTrip() {

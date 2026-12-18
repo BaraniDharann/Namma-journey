@@ -23,7 +23,7 @@ export default function DriverDispatch({ driverId, children }) {
       )}
       {online && !locationIssue && zone?.inZone && (
         <div className="rn-notice" role="status" style={{ opacity: 0.85 }}>
-          <Icon name="check" size={16} />Online in {zone.zoneName}. Nearby rides will reach you.
+          <Icon name="check" size={16} />Online in the {zone.zoneName} area. Rides within 100 km will reach you.
         </div>
       )}
       {children}

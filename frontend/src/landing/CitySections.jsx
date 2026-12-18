@@ -13,7 +13,7 @@ import { SectionHead, rise } from './sectionParts'
  * the drop. Rates come from the owner's live City fares.
  */
 
-const DEFAULT_MAX_KM = 50
+const DEFAULT_MAX_KM = 100
 
 /** The live rate card, or null while it loads; { rates: [] } when it could not be read. */
 export function useCityFares() {

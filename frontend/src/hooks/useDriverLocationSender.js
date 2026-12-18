@@ -105,16 +105,29 @@ export default function useDriverLocationSender({ bookingId, driverId, active, r
         const metresPerTick = total / (SIM_TRAVERSAL_MS / SIM_TICK_MS)
         let travelled = resumeFrom ? cum[nearestIndex(routeCoords, resumeFrom)] ?? 0 : 0
 
-        const at0 = pointAtDistance(routeCoords, cum, travelled)
-        if (at0) emit(at0.pos[0], at0.pos[1], at0.heading)
-
-        timerRef.current = setInterval(() => {
-          if (realGpsMoving) return // a moving real fix takes over
-          travelled += metresPerTick
-          if (travelled > total) travelled = 0 // loop for demo continuity
-          const at = pointAtDistance(routeCoords, cum, travelled)
+        const emitAt = (d) => {
+          const at = pointAtDistance(routeCoords, cum, d)
           if (at) emit(at.pos[0], at.pos[1], at.heading)
-        }, SIM_TICK_MS)
+        }
+        const stop = () => {
+          if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null }
+        }
+
+        // Resumed at (or within a tick of) the end: publish the exact end point once and stop.
+        if (travelled >= total) {
+          travelled = total
+          emitAt(total)
+        } else {
+          emitAt(travelled)
+          timerRef.current = setInterval(() => {
+            if (realGpsMoving) return // a moving real fix takes over
+            travelled = Math.min(travelled + metresPerTick, total)
+            // The last tick lands exactly on the route end: the backend completes the trip when a
+            // fix is within ~150 m of the drop point. No looping back to the start.
+            emitAt(travelled)
+            if (travelled >= total) stop()
+          }, SIM_TICK_MS)
+        }
 
         // Still listen to real GPS; if it actually moves, let it win.
         if (navigator.geolocation) {

@@ -253,7 +253,7 @@ public class DriverPresenceService {
     }
 
     private Optional<Long> cityAt(double lat, double lon) {
-        return cityService == null ? Optional.empty() : cityService.cityFor(lat, lon).map(City::getId);
+        return cityService == null ? Optional.empty() : cityService.serviceZoneFor(lat, lon).map(City::getId);
     }
 
     private List<Nearby> searchRedis(long cityId, double lat, double lon, double radiusKm, int limit) {

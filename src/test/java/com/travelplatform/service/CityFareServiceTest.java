@@ -57,6 +57,18 @@ class CityFareServiceTest {
     }
 
     @Test
+    @DisplayName("past 30 km the driver's empty drive back is paid: half the per-km rate on each extra km")
+    void returnChargePastThirtyKm() {
+        // 30 km: no return charge. 30 + 12 x 30 + 1.5 x 60 = 480
+        assertEquals(new BigDecimal("480.00"), service.fare(VehicleType.AUTO, 30, 60));
+        // 45 km (Kanchipuram -> Arakkonam): 30 + 540 + 135 = 705, plus 12 x 15 x 50% = 90 -> 795
+        assertEquals(new BigDecimal("795.00"), service.fare(VehicleType.AUTO, 45, 90));
+        // Switched off, the 45 km ride is metered only.
+        service.setReturnCharge(30, 0);
+        assertEquals(new BigDecimal("705.00"), service.fare(VehicleType.AUTO, 45, 90));
+    }
+
+    @Test
     @DisplayName("a short hop pays the minimum fare")
     void minimumFare() {
         // 30 + 12 x 0.5 + 1.5 x 2 = 39, under the 40 minimum
