@@ -29,6 +29,9 @@ public class ProfileEditService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DemoAccounts demoAccounts;
+
     public ProfileEditService(OwnerRepository owners, DriverRepository drivers, PasswordEncoder passwordEncoder,
                               EmailService emailService) {
         this.owners = owners;
@@ -100,6 +103,7 @@ public class ProfileEditService {
         boolean mobileChanged = !mobile.equals(driver.getMobile());
         boolean emailChanged = !Objects.equals(email, driver.getEmail());
         if (mobileChanged || emailChanged) {
+            DemoAccounts.assertUnlocked(demoAccounts, driver.getEmail(), driver.getMobile());
             requirePassword(req.currentPassword(), driver.getPassword());
         }
         if (mobileChanged && drivers.findByMobile(mobile).filter(o -> !o.getId().equals(driverId)).isPresent()) {

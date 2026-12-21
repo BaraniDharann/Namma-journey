@@ -62,6 +62,9 @@ public class TravelBookingRequest {
     /** HATCHBACK, SEDAN, SUV or TEMPO_TRAVELLER: the car a Trip is priced by. Missing means SEDAN. */
     private String carCategory;
 
+    /** The travels owner picked from the trip quotes; required for a Trip while app.trip.owner-codes is set. */
+    private Long ownerId;
+
     @Min(value = 1, message = "Minimum 1 hour required")
     @Max(value = 24, message = "Maximum 24 hours allowed")
     private Integer bookingHours;

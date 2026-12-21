@@ -92,6 +92,9 @@ public class UserService {
     private TripRateService tripRates;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.travelplatform.repository.OwnerRepository ownerRepository;
+    // Demo-owner allow-list and round-trip pricing for owner-selected Trips. Null in hand-built tests.
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TripQuoteService tripQuotes;
 
     /**
      * Shown to the traveller both as the booking refusal and in the profile prompt, so the two
@@ -176,6 +179,11 @@ public class UserService {
             tripRules.check(request);
         }
 
+        // An owner-selected Trip must name an allow-listed, approved owner before anything is priced.
+        if (!city && ownerSelected()) {
+            tripQuotes.requireAllowedOwner(request.getOwnerId());
+        }
+
         // Use exact coordinates from frontend for accurate distance calculation
         RouteInfo routeInfo;
         if (request.getFromLat() != null && request.getFromLon() != null
@@ -203,7 +211,7 @@ public class UserService {
             return saveWithDriver(userId, request, routeInfo, lostDrivers, false, cityId);
         }
         // A MANUAL owner assigns every Trip by hand; it is saved with nobody and they are told.
-        if (!autoAssigns(tripRates.platformOwnerId())) {
+        if (!autoAssigns(tripOwnerFor(request))) {
             return saveWithDriver(userId, request, routeInfo, lostDrivers, false, cityId);
         }
         for (int attempt = 0; attempt < MAX_DRIVER_ATTEMPTS; attempt++) {
@@ -230,7 +238,7 @@ public class UserService {
             Long vehicleId = null;
             if (assign) {
                 // The booked owner's first free driver and car of the category (the usual car first).
-                DriverRepository.TripPair pair = driverRepository.findFirstFreeTripPair(tripRates.platformOwnerId(),
+                DriverRepository.TripPair pair = driverRepository.findFirstFreeTripPair(tripOwnerFor(request),
                         tripCategory(request.getCarCategory()).name(), seatsFor(request),
                         "AC".equalsIgnoreCase(request.getAcType()), request.getFromDate(), request.getToDate(),
                         excludedOrNobody(lostDrivers)).orElse(null);
@@ -299,14 +307,17 @@ public class UserService {
 
         // A Trip is booked with an owner (the platform owner until customers choose one) and
         // priced by that owner's rate for the car category.
-        Long tripOwner = city ? null : tripRates.platformOwnerId();
+        Long tripOwner = city ? null : tripOwnerFor(request);
         CarCategory category = city ? null : tripCategory(request.getCarCategory());
         if (city) {
             totalAmount = cityFareService.fare(vehicle, routeInfo.getDistanceKm(),
                     routeInfo.getTimeMinutes() == null ? 0 : routeInfo.getTimeMinutes());
         } else {
             OwnerTripRate rate = tripRates.rate(tripOwner, category);
-            if ("HOUR_BASED".equalsIgnoreCase(request.getBookingType()) && request.getBookingHours() != null) {
+            if (ownerSelected()) {
+                // Owner-selected Trip: round trip (up and down) x the owner's per-km, exactly the quote.
+                totalAmount = TripQuoteService.price(rate.getPerKm(), routeInfo.getDistanceKm());
+            } else if ("HOUR_BASED".equalsIgnoreCase(request.getBookingType()) && request.getBookingHours() != null) {
                 bookingType = TravelBooking.BookingType.HOUR_BASED;
                 bookingHours = request.getBookingHours();
                 pricePerHourAtBooking = rate.getPerHour();
@@ -358,6 +369,16 @@ public class UserService {
             booking.setHoldExpiresAt(advancePolicy.holdUntil(LocalDateTime.now()));
         }
         return booking;
+    }
+
+    /** True when Trips are booked with an owner chosen from the allow-list (app.trip.owner-codes). */
+    private boolean ownerSelected() {
+        return tripQuotes != null && tripQuotes.allowListActive();
+    }
+
+    /** The owner a Trip goes to: the traveller's pick (validated up front) or, with no allow-list, the platform owner. */
+    private Long tripOwnerFor(TravelBookingRequest request) {
+        return ownerSelected() ? request.getOwnerId() : tripRates.platformOwnerId();
     }
 
     /** Whether this owner's Trips get a driver automatically. Without an owner table (unit tests), today's AUTO. */
@@ -689,6 +710,9 @@ public class UserService {
         return String.format("%d hours %d minutes", hours, mins);
     }
     
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DemoAccounts demoAccounts;
+
     @Transactional
     public Map<String, String> forgotPassword(ForgotPasswordRequest request) {
         // Code first, account second, one message for both failures: "User not found with email"
@@ -698,6 +722,7 @@ public class UserService {
         }
         com.travelplatform.entity.User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired OTP"));
+        DemoAccounts.assertUnlocked(demoAccounts, user.getEmail(), null);
         com.travelplatform.validation.IndianFormats.requireNewPassword(request.getNewPassword());
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         // Saves the user and ends every existing session - the point of a reset is often that

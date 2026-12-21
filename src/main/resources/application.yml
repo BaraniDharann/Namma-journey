@@ -262,6 +262,8 @@ app:
     key: ${APP_ENCRYPTION_KEY:}
 
   trip:
+    # Owner codes Trips are quoted by and booked with (comma list). Empty = every Trip goes to the platform owner.
+    owner-codes: ${TRIP_OWNER_CODES:NJO-0002,NJO-0003}
     # Share of a Trip's fare paid online to hold it (0 switches advances off), how long an unpaid
     # hold lasts, and until how long before the trip day a cancelled advance is refunded.
     advance-percent: ${TRIP_ADVANCE_PERCENT:20}
@@ -302,6 +304,11 @@ app:
     # The platform owner: their own Trip fleet plus the platform screens (City rides, cities,
     # independent drivers, payouts, dues, server health).
     platform-owner-code: ${PLATFORM_OWNER_CODE:NJO-0001}
+
+  demo:
+    # Shared demo logins (emails / driver mobiles, comma separated): password, email and mobile
+    # edits, resets and account closure are refused for them. Set empty to lock nothing.
+    locked-logins: ${DEMO_LOCKED_LOGINS:testowner@nammajourneys.site,testowner2@nammajourneys.site,testuser@nammajourneys.site,9000000101,9000000102,9000000103,9000000104,9000000105,9000000111,9000000112,9000000113}
 
   admin:
     # Where admin alerts go: new owner applications, and the 36-hour review reminder.

@@ -46,6 +46,9 @@ public class OwnerAuthService {
     @Autowired
     private com.travelplatform.security.TokenVersionService tokenVersionService;
 
+    @Autowired(required = false)
+    private DemoAccounts demoAccounts;
+
 
     /** Signs in with the Owner ID (NJO-0002) or the email, plus the password. */
     public AuthResponse login(OwnerLoginRequest request) {
@@ -75,6 +78,7 @@ public class OwnerAuthService {
             // 400, not 401: the web app reads 401 as "session expired" and would sign the owner out.
             throw new IllegalArgumentException("Current password is wrong");
         }
+        DemoAccounts.assertUnlocked(demoAccounts, owner.getEmail(), null);
         com.travelplatform.validation.IndianFormats.requireNewPassword(newPassword);
         if (newPassword.equals(currentPassword)) {
             throw new IllegalArgumentException("Choose a password different from the one we emailed");
@@ -102,6 +106,7 @@ public class OwnerAuthService {
                 .filter(o -> o.getStatus() == OwnerStatus.APPROVED)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired OTP"));
 
+        DemoAccounts.assertUnlocked(demoAccounts, owner.getEmail(), null);
         com.travelplatform.validation.IndianFormats.requireNewPassword(request.getNewPassword());
         owner.setPassword(passwordEncoder.encode(request.getNewPassword()));
         owner.setMustChangePassword(false);

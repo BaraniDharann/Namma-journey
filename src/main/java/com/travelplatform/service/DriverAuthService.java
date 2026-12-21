@@ -33,6 +33,9 @@ public class DriverAuthService {
 
     @Autowired
     private com.travelplatform.security.TokenVersionService tokenVersionService;
+
+    @Autowired(required = false)
+    private DemoAccounts demoAccounts;
     
     public Map<String, Object> login(DriverLoginRequest request) {
         // Same answer, same BCrypt cost, for an unknown mobile and a wrong password.
@@ -145,6 +148,7 @@ public class DriverAuthService {
             throw new IllegalArgumentException("Invalid or expired OTP");
         }
 
+        DemoAccounts.assertUnlocked(demoAccounts, driver.getEmail(), driver.getMobile());
         driver.setPassword(passwordEncoder.encode(request.getNewPassword()));
         driver.setFirstLogin(false);
         tokenVersionService.revokeDriver(driver); // saves; a reset ends every existing session

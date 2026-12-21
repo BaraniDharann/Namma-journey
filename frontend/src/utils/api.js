@@ -103,7 +103,7 @@ api.interceptors.response.use(
       const friendly = Object.entries(friendlyMap).find(([k]) => serverMsg.includes(k))?.[1]
       const message = friendly
         || (status === 400 ? (serverMsg || 'The information you entered is not valid. Please check and try again')
-          : status === 403 ? 'Access denied. Please log in with the correct account'
+          : status === 403 ? (serverMsg.includes('shared demo account') ? serverMsg : 'Access denied. Please log in with the correct account')
           : status === 404 ? 'The requested information was not found'
           : status === 409 ? 'This action has already been completed'
           : status === 422 ? (serverMsg || 'Please check the details and try again')
@@ -275,6 +275,8 @@ export const getZoneHeatmap = (cityId) => api.get(`/owner/cities/${cityId}/heatm
 export const updateDriverModes = (driverId, modes) => api.put(`/driver/${driverId}/modes`, modes).then(res => { invalidateCache('driver'); return res })
 // City mode: fares for bike, auto and car over one route, and the owner's fare settings.
 export const getCityFareEstimate = ({ fromLat, fromLon, toLat, toLon }) => api.get('/user/city-fares/estimate', { params: { fromLat, fromLon, toLat, toLon }, _silent: true })
+// Every demo owner's price for one Trip (cars). Short cache: the same route/date/days/members is asked often while a rider compares.
+export const getTripQuotes = (params) => cachedGet(`/user/trip-quotes?${new URLSearchParams(params).toString()}`, 30000, true)
 export const getCityFares = () => api.get('/owner/city-fares')
 export const getCities = () => api.get('/owner/cities')
 export const createCity = (city) => api.post('/owner/cities', city)

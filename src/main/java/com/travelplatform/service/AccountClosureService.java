@@ -51,6 +51,9 @@ public class AccountClosureService {
     @PersistenceContext
     private EntityManager em;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DemoAccounts demoAccounts;
+
     private final UserRepository users;
     private final DriverRepository drivers;
     private final OwnerRepository owners;
@@ -79,6 +82,7 @@ public class AccountClosureService {
         if (user.getClosedAt() != null) {
             return;
         }
+        DemoAccounts.assertUnlocked(demoAccounts, user.getEmail(), null);
         // A Google-only traveller has no password to confirm with; the typed confirmation on the
         // screen is their check. Anyone with a password must give it.
         if (user.getPassword() != null && !user.getPassword().isBlank()) {
@@ -133,6 +137,7 @@ public class AccountClosureService {
         if (driver.getClosedAt() != null) {
             return;
         }
+        DemoAccounts.assertUnlocked(demoAccounts, driver.getEmail(), driver.getMobile());
         requirePassword(password, driver.getPassword());
 
         List<String> blockers = new ArrayList<>();
@@ -180,6 +185,7 @@ public class AccountClosureService {
         if (owner.getClosedAt() != null) {
             return;
         }
+        DemoAccounts.assertUnlocked(demoAccounts, owner.getEmail(), null);
         requirePassword(password, owner.getPassword());
 
         List<String> blockers = new ArrayList<>();

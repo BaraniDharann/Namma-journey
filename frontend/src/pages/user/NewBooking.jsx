@@ -15,6 +15,9 @@ import { VEHICLES, VEHICLE_ORDER, vehicleLabel, modeLabel } from '../../dash/veh
 import { useCelebrate } from '../../components/celebrate/Celebration'
 import RideSearchStatus from '../../components/RideSearchStatus'
 import RouteBusOptions from '../../components/bus/RouteBusOptions'
+import TripQuotes from '../../components/trip/TripQuotes'
+import { askConfirm } from '../../components/ui/AppDialog'
+import { quoteBookingFields, routePairKey } from '../../utils/tripQuotes'
 import { useCollectAdvance } from '../../hooks/usePayOnline'
 
 const navItems = [
@@ -73,6 +76,19 @@ export default function NewBooking() {
   const [estimate, setEstimate] = useState({ loading: false, data: null, failed: false })
 
   const city = form.mode === 'CITY'
+  // "Book as Trip" from the over-100 km popup: pick 1 or 2 days, then compare every owner's price.
+  const [quoteFlow, setQuoteFlow] = useState(false)
+  // The traveller chose "Choose dates and car myself": don't pull them back into the comparison.
+  const [manualTrip, setManualTrip] = useState(false)
+  const [tripDays, setTripDays] = useState(1)
+  const askedPairs = useRef(new Set())
+
+  // A Trip is always priced by comparing owners: once both places are picked in Trip mode, go
+  // straight to the days + owner prices view (the over-100 km popup lands in the same place).
+  const hasRoute = Boolean(form.fromLat && form.toLat)
+  useEffect(() => {
+    if (!city && hasRoute && !manualTrip) setQuoteFlow(true)
+  }, [city, hasRoute, manualTrip])
 
   // Only the car types that are priced can be booked; the first one starts selected.
   useEffect(() => {
@@ -129,6 +145,25 @@ export default function NewBooking() {
   const outsideAreas = city && avail && avail.available === false
   const nearFor = (type) => avail?.vehicles?.[type]
 
+  // Over the City limit: offer a Trip once per From/To pair (not on every render or fare refresh).
+  const pairKey = routePairKey(form)
+  const overLimit = city && !estimate.loading && estimate.data && !estimate.data.withinCity
+  useEffect(() => {
+    if (!overLimit || !pairKey || askedPairs.current.has(pairKey)) return
+    askedPairs.current.add(pairKey)
+    askConfirm({
+      title: 'Book this as a Trip?',
+      message: `This is ${Math.round(estimate.data.distanceKm)} km. Book it as a Trip - usually cheaper than a City ride.`,
+      confirmText: 'Book as Trip', cancelText: 'Stay with City ride', tone: 'info',
+    }).then((yes) => {
+      if (!yes) return
+      setForm((p) => ({ ...p, mode: 'TRIP' }))
+      setQuoteFlow(true)
+      setError('')
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires per route pair only
+  }, [overLimit, pairKey])
+
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
   const handleFromChange = ({ name, lat, lon }) => {
@@ -142,8 +177,10 @@ export default function NewBooking() {
   const fareFor = (type) => estimate.data?.options?.find((o) => o.vehicleType === type)
   const tooManyFor = (type) => Number(form.travelMembers) > (VEHICLES[type]?.maxPassengers ?? 1)
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  const handleSubmit = (e) => { e.preventDefault(); return placeBooking() }
+
+  // `quote` is set when the traveller books one owner's price from the quotes list.
+  const placeBooking = async (quote) => {
     if (!form.fromLat || !form.toLat) {
       setError('Please select both locations from the dropdown suggestions for accurate distance calculation.')
       return
@@ -157,6 +194,8 @@ export default function NewBooking() {
         setError(`City rides go up to ${estimate.data.maxKm} km. Book this one as a Trip instead.`)
         return
       }
+    } else if (quote) {
+      if (!form.fromDate) { setError('Please pick the pickup date.'); return }
     } else {
       if (!form.fromDate || !form.toDate) {
         setError('Please pick both a start date and an end date.')
@@ -197,6 +236,8 @@ export default function NewBooking() {
         bookingType: city ? 'DISTANCE_BASED' : form.bookingType,
         bookingHours: !city && form.bookingType === 'HOUR_BASED' ? Number(form.bookingHours) : null,
         carCategory: city ? null : carCategory,
+        ...(quote ? quoteBookingFields(quote, form.fromDate, tripDays) : {}),
+        ...(quote ? { bookingType: 'DISTANCE_BASED', bookingHours: null, acType: form.acType } : {}),
       }, bookingKey.current.get())
       // Done: the next booking is a new action and needs its own key.
       bookingKey.current.reset()
@@ -226,7 +267,7 @@ export default function NewBooking() {
       <DashboardLayout navItems={navItems} role="ROLE_USER">
         <PageHead title={cityRide ? 'Ride booked' : 'Booking Confirmed!'} sub={cityRide ? 'Matching you with the nearest driver' : 'We are matching you with a driver now'}>
           <button type="button" onClick={() => navigate('/user/bookings')} className="pc-btn"><Icon name="calendar" />View Bookings</button>
-          <button type="button" onClick={() => { setSuccess(null); setForm(emptyForm(success.serviceMode)) }}
+          <button type="button" onClick={() => { setSuccess(null); setQuoteFlow(false); setManualTrip(false); setForm(emptyForm(success.serviceMode)) }}
             className="pc-btn pc-btn-ghost"><Icon name="plus" />New Booking</button>
         </PageHead>
         <div className="pc-grid">
@@ -301,7 +342,7 @@ export default function NewBooking() {
           {/* City or Trip */}
           <div role="group" aria-label="What do you need?" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 22 }}>
             {MODES.map(m => (
-              <button key={m.key} type="button" aria-pressed={form.mode === m.key} onClick={() => { set('mode', m.key); setError('') }}
+              <button key={m.key} type="button" aria-pressed={form.mode === m.key} onClick={() => { set('mode', m.key); setError(''); if (m.key === 'CITY') { setQuoteFlow(false); setManualTrip(false) } }}
                 style={{ ...choice(form.mode === m.key), alignItems: 'flex-start', padding: 16 }}>
                 <Icon name={m.icon} size={20} />
                 <span>
@@ -411,6 +452,47 @@ export default function NewBooking() {
                 </p>
               ) : null}
             </>
+          ) : quoteFlow ? (
+            <>
+              {/* Over-100 km Trip: 1 or 2 days, pickup date, then every owner's price */}
+              <h3 style={{ ...subHead, marginTop: 24 }}><Icon name="calendar" size={15} />How many days?</h3>
+              <div role="radiogroup" aria-label="Trip length" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+                {[{ d: 1, label: '1 day', desc: 'Up & down the same day' }, { d: 2, label: '2 days', desc: 'Back the next day' }].map(({ d, label, desc }) => (
+                  <button key={d} type="button" role="radio" aria-checked={tripDays === d} onClick={() => setTripDays(d)}
+                    style={{ ...choice(tripDays === d), flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: 14 }}>
+                    <span style={{ fontSize: 15 }}>{label}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--pc-muted)' }}>{desc}</span>
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14, marginTop: 18 }}>
+                <div>
+                  <label htmlFor="trip-pickup" style={lbl}>Pickup date *</label>
+                  <input id="trip-pickup" type="date" className="input-field" value={form.fromDate} min={localToday()} onChange={e => set('fromDate', e.target.value)} style={{ width: '100%', padding: '10px 14px', outline: 'none' }} />
+                </div>
+                <div>
+                  <label htmlFor="trip-members" style={lbl}>Travel Members *</label>
+                  <select id="trip-members" className="input-field" value={form.travelMembers} onChange={e => set('travelMembers', e.target.value)} style={{ width: '100%', padding: '10px 14px', outline: 'none' }}>
+                    {Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} Person{n > 1 ? 's' : ''}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <span style={lbl}>Car *</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, maxWidth: 320 }}>
+                  {['AC', 'NON_AC'].map(type => (
+                    <button key={type} type="button" aria-pressed={form.acType === type} onClick={() => set('acType', type)}
+                      style={{ ...choice(form.acType === type), justifyContent: 'center', padding: 11 }}>
+                      <Icon name="car" size={16} />{type === 'AC' ? 'AC' : 'Non-AC'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p style={{ margin: '16px 0 0', fontSize: 12.5, color: 'var(--pc-muted)' }}>
+                Price = road distance up &amp; down x the owner&apos;s per-km rate. Compare owners on the right and book the one you like.{' '}
+                <button type="button" onClick={() => { setManualTrip(true); setQuoteFlow(false) }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--pc-brand-deep)', fontWeight: 800, cursor: 'pointer', textDecoration: 'underline' }}>Choose dates and car myself</button>
+              </p>
+            </>
           ) : (
             <>
               {/* Booking Type */}
@@ -511,9 +593,16 @@ export default function NewBooking() {
             )}
           </Panel>
 
+          {quoteFlow && !city && (
+            <TripQuotes
+              coords={form} fromDate={form.fromDate} days={tripDays} members={form.travelMembers} acType={form.acType}
+              booking={loading} onBook={placeBooking}
+            />
+          )}
+
           <RouteBusOptions fromPlace={form.fromPlace} toPlace={form.toPlace} date={form.fromDate} />
 
-          <Panel title="Price summary">
+          {!(quoteFlow && !city) && <Panel title="Price summary">
             <div className="pc-rows">
               {city ? (
                 <>
@@ -576,7 +665,7 @@ export default function NewBooking() {
               {loading ? <><div className="spinner" style={{ width: 18, height: 18 }} /> Calculating route & price...</>
                 : <><Icon name={city ? VEHICLES[form.vehicleType]?.icon : 'check'} />{city ? `Book ${vehicleLabel(form.vehicleType).toLowerCase()} now` : 'Confirm Booking'}</>}
             </button>
-          </Panel>
+          </Panel>}
         </div>
       </form>
     </DashboardLayout>

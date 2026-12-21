@@ -171,6 +171,46 @@ public class UserController {
         return ResponseEntity.ok(routeInfo);
     }
 
+    // Optional so controller tests need not supply it.
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.travelplatform.service.TripQuoteService tripQuoteService;
+
+    /** Every allow-listed owner's price for this Trip (round trip x per-km), cheapest first. */
+    @GetMapping("/trip-quotes")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<java.util.Map<String, Object>> tripQuotes(
+            @RequestParam double fromLat, @RequestParam double fromLon,
+            @RequestParam double toLat, @RequestParam double toLon,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fromDate,
+            @RequestParam(defaultValue = "1") int days,
+            @RequestParam(defaultValue = "1") int members,
+            @RequestParam(defaultValue = "AC") String acType) {
+        var r = tripQuoteService.quote(fromLat, fromLon, toLat, toLon, fromDate, days, members, acType);
+        var body = new java.util.LinkedHashMap<String, Object>();
+        body.put("distanceKm", r.distanceKm());
+        body.put("roundTripKm", r.roundTripKm());
+        body.put("minutes", r.minutes());
+        body.put("days", r.days());
+        body.put("fromDate", r.fromDate());
+        body.put("toDate", r.toDate());
+        body.put("quotes", r.quotes().stream().map(q -> {
+            var m = new java.util.LinkedHashMap<String, Object>();
+            m.put("ownerId", q.ownerId());
+            m.put("ownerCode", q.ownerCode());
+            m.put("travelsName", q.travelsName());
+            m.put("avgRating", q.avgRating());
+            m.put("ratingCount", q.ratingCount());
+            m.put("category", q.category());
+            m.put("perKm", q.perKm());
+            m.put("total", q.total());
+            m.put("seats", q.seats());
+            m.put("autoAssign", q.autoAssign());
+            m.put("carsAvailable", q.carsAvailable());
+            return m;
+        }).toList());
+        return ResponseEntity.ok(body);
+    }
+
     /** Distance, time and the fare in a bike, an auto and a car - shown before a City ride is booked. */
     // Optional so controller tests need not supply it.
     @org.springframework.beans.factory.annotation.Autowired(required = false)
