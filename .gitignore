@@ -84,3 +84,6 @@ osrm-data/
 # Real identity documents used as local test fixtures - never commit
 sample document/
 *.aadhaar.enc
+
+# Screen recordings of the demo flow (playwright-tests/live/demo-cash-flow.js)
+playwright-tests/live/recordings/
